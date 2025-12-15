@@ -1,12 +1,18 @@
 from fastapi import FastAPI
+from app.database import engine, Base
+from app.models import user
 from app.routers import tabi
+from app.api import auth
 from fastapi.middleware.cors import CORSMiddleware
+
 
 origins = [
     "http://localhost:5173", # Vite dev
     "http://127.0.0.1:5173",
     "https://*.ngrok-free.app",  # 用 ngrok 時允許
 ]
+
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Tabi Machine FastAPI",
@@ -16,6 +22,7 @@ app = FastAPI(
 
 # router
 app.include_router(tabi.router, prefix="/api", tags=["tabi"])
+app.include_router(auth.router, prefix="/api", tags=["auth"])
 
 # CORS middleware
 app.add_middleware(
