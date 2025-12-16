@@ -5,7 +5,7 @@ from app.database import Base
 class User(Base):
     __tablename__ = "users"
 
-    userId = Column(String, primary_key=True, index=True)
+    user_id = Column(String, primary_key=True, index=True)
     nickname = Column(String, nullable=False)
-    createdAt = Column(DateTime(timezone=True), server_default=func.now())
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
     last_login_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
