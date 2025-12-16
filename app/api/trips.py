@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+from uuid import UUID
 
 from app.database import get_db
 from app.models.trip import Trip
@@ -63,3 +64,30 @@ def get_trips(
     )
 
     return trips
+
+@router.delete("/{trip_id}")
+def delete_trip(
+    trip_id: UUID,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    access_token = credentials.credentials
+
+    profile = get_line_profile(access_token)
+    if not profile:
+        return {"status": "AUTHOR_ERROR"}
+
+    line_user_id = profile["userId"]
+
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+
+    if not trip:
+        raise HTTPException(status_code=404, detail="TRIP_NOT_FOUND")
+    
+    if trip.user_id != line_user_id:
+        raise HTTPException(status_code=403, detail="FORBIDDEN")
+
+    db.delete(trip)
+    db.commit()
+
+    return {"status": "SUCCESS"}
