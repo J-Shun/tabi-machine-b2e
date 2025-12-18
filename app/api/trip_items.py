@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.trip import Trip
 from app.models.trip_item import TripItem
-from app.schemas.trip_item import TripItemCreate, TripItemResponse
+from app.schemas.trip_item import TripItemCreate, TripItemResponse, TripItemReorderRequest
 from app.utils.line import get_line_profile
 
 security = HTTPBearer()
@@ -101,3 +101,59 @@ def get_trip_items(
     )
 
     return items
+
+@router.put("/reorder")
+def reorder_trip_items(
+    payload: TripItemReorderRequest,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    access_token = credentials.credentials
+
+    profile = get_line_profile(access_token)
+    if not profile:
+        return {"status": "AUTH_ERROR"}
+    
+    line_user_id = profile["userId"]
+
+    trip = (
+        db.query(Trip)
+        .filter(
+            Trip.id == payload.trip_id,
+            Trip.user_id == line_user_id
+        )
+        .first()
+    )
+    if not trip:
+        raise HTTPException(status_code=404, detail="TRIP_NOT_FOUND")
+    
+    # 撈出所有 items (確保 id 合法並且屬於該 trip)
+    db_items = (
+        db.query(TripItem)
+        .filter(
+            TripItem.trip_id == payload.trip_id,
+            TripItem.id.in_([item.id for item in payload.items])
+        )
+        .all()
+    )
+
+    if len(db_items) != len(payload.items):
+        raise HTTPException(status_code=400, detail="INVALID_TRIP_ITEM_IDS")
+    
+    # 建立 id → item map（O(1) 更新）
+    db_item_map = {item.id: item for item in db_items}
+
+    # Transaction 更新
+    try:
+        for item in payload.items:
+            db_item = db_item_map[item.id]
+            db_item.date = item.date
+            db_item.sort_order = item.sort_order
+
+        db.commit()
+        
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="REORDER_FAILED")
+    
+    return {"status": "success"}
