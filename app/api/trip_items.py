@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.trip import Trip
 from app.models.trip_item import TripItem
-from app.schemas.trip_item import TripItemCreate, TripItemResponse, TripItemReorderRequest
+from app.schemas.trip_item import TripItemCreate, TripItemResponse, TripItemReorderRequest, TripItemUpdateRequest
 from app.utils.line import get_line_profile
 
 security = HTTPBearer()
@@ -151,9 +151,58 @@ def reorder_trip_items(
             db_item.sort_order = item.sort_order
 
         db.commit()
-        
+
     except Exception:
         db.rollback()
         raise HTTPException(status_code=500, detail="REORDER_FAILED")
     
     return {"status": "success"}
+
+@router.put("/{trip_item_id}", response_model=TripItemResponse)
+def update_trip_item(
+    trip_item_id: UUID,
+    payload: TripItemUpdateRequest,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    access_token = credentials.credentials
+    profile = get_line_profile(access_token)
+
+    if not profile:
+        return {"status": "AUTH_ERROR"}
+    
+    line_user_id = profile["userId"]
+
+    trip_item = (
+        db.query(TripItem)
+        .join(Trip, Trip.id == TripItem.trip_id)
+        .filter(
+            TripItem.id == trip_item_id,
+            Trip.user_id == line_user_id
+        )
+        .first()
+    )
+
+    if not trip_item:
+        raise HTTPException(status_code=404, detail="TRIP_ITEM_NOT_FOUND")
+
+    if payload.title is not None:
+        trip_item.title = payload.title
+
+    if payload.type is not None:
+        trip_item.type = payload.type
+
+    if payload.location is not None:
+        trip_item.location = payload.location
+    
+    if payload.notes is not None:
+        trip_item.notes = payload.notes
+
+    try:
+        db.commit()
+        db.refresh(trip_item)
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="UPDATE_FAILED")
+    
+    return trip_item

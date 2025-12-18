@@ -1,7 +1,7 @@
 from datetime import date
 from uuid import UUID
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 
 class TripItemCreate(BaseModel):
     trip_id: UUID
@@ -32,3 +32,9 @@ class TripItemReorderItem(BaseModel):
 class TripItemReorderRequest(BaseModel):
     trip_id: UUID
     items: List[TripItemReorderItem]
+
+class TripItemUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    type: Optional[str] = None
+    location: Optional[str] = None
+    notes: Optional[str] = None
