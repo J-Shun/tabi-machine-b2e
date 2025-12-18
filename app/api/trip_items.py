@@ -206,3 +206,39 @@ def update_trip_item(
         raise HTTPException(status_code=500, detail="UPDATE_FAILED")
     
     return trip_item
+
+@router.delete("/{trip_item_id}")
+def delete_trip_item(
+    trip_item_id: UUID,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session =Depends(get_db)
+):
+    access_token = credentials.credentials
+    profile = get_line_profile(access_token)
+
+    if not profile:
+        return {"status": "AUTH_ERROR"}
+    
+    line_user_id = profile["userId"]
+
+    trip_item = (
+        db.query(TripItem)
+        .join(Trip, Trip.id == TripItem.trip_id)
+        .filter(
+            TripItem.id == trip_item_id,
+            Trip.user_id == line_user_id
+        )
+        .first()
+    )
+
+    if not trip_item:
+        raise HTTPException(status_code=404, detail="TRIP_ITEM_NOT_FOUND")
+    
+    try:
+        db.delete(trip_item)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="DELETE_FAILED")
+    
+    return {"status": "success"}
