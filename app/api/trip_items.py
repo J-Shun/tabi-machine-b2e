@@ -1,0 +1,67 @@
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.trip import Trip
+from app.models.trip_item import TripItem
+from app.schemas.trip_item import TripItemCreate, TripItemResponse
+from app.utils.line import get_line_profile
+
+security = HTTPBearer()
+router = APIRouter(prefix="/trip_items", tags=["trip_items"])
+
+@router.post("", response_model=TripItemResponse)
+def create_trip_item(
+    payload: TripItemCreate,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    access_token = credentials.credentials
+
+    profile = get_line_profile(access_token)
+    if not profile:
+        return {"status": "AUTH_ERROR"}
+    
+    line_user_id = profile["userId"]
+
+    trip = (
+        db.query(Trip)
+        .filter(Trip.id == payload.trip_id, Trip.user_id == line_user_id)
+        .first()
+    )
+
+    if not trip:
+        raise HTTPException(status_cod=404, detail="TRIP_NOT_FOUND")
+      
+    # 計算 sort_order
+    max_order = (
+        db.query(func.max(TripItem.sort_order))
+        .filter(
+            TripItem.trip_id == payload.trip_id,
+            TripItem.date == payload.date,
+        )
+        .scalar()
+    )
+
+    next_order = (max_order or 0) + 1
+
+    # 建立 TripItem
+    item = TripItem(
+        trip_id=payload.trip_id,
+        date=payload.date,
+        sort_order=next_order,
+        type=payload.type,
+        title=payload.title,
+        notes=payload.notes,
+        location=payload.location,
+    )
+
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+
+    return item
+    

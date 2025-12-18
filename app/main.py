@@ -2,9 +2,11 @@ from fastapi import FastAPI
 from app.database import engine, Base
 from app.models import user
 from app.models import trip
+from app.models import trip_item
 from app.routers import tabi
 from app.api import auth
 from app.api import trips
+from app.api import trip_items
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -26,6 +28,7 @@ app = FastAPI(
 app.include_router(tabi.router, prefix="/api", tags=["tabi"])
 app.include_router(auth.router, prefix="/api", tags=["auth"])
 app.include_router(trips.router, prefix="/api", tags=["trips"])
+app.include_router(trip_items.router, prefix="/api", tags=["trip_items"])
 
 # CORS middleware
 app.add_middleware(
