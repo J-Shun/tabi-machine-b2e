@@ -1,5 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from uuid import UUID
+from typing import List
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -64,4 +66,38 @@ def create_trip_item(
     db.refresh(item)
 
     return item
+
+@router.get("", response_model=List[TripItemResponse])
+def get_trip_items(
+    trip_id: UUID = Query(...),
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    access_token = credentials.credentials
+
+    profile = get_line_profile(access_token)
+    if not profile:
+        return {"status": "AUTH_ERROR"}
     
+    line_user_id = profile["userId"]
+
+    trip=(
+        db.query(Trip)
+        .filter(Trip.id == trip_id, Trip.user_id == line_user_id)
+        .first()
+    )
+
+    if not trip:
+        raise HTTPException(status_code=404, detail="TRIP_NOT_FOUND")
+    
+    items = (
+        db.query(TripItem)
+        .filter(TripItem.trip_id == trip_id)
+        .order_by(
+            TripItem.date.asc(),
+            TripItem.sort_order.asc(),
+        )
+        .all()
+    )
+
+    return items
