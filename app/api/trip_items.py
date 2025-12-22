@@ -12,7 +12,7 @@ from app.models.trip_item import TripItem
 from app.schemas.trip_item import TripItemCreate, TripItemResponse, TripItemReorderRequest, TripItemUpdateRequest
 from app.deps.auth import get_current_user_id
 
-from app.deps.trip_item import get_own_trip_item
+from app.deps.trip_item import get_owned_trip_item
 
 security = HTTPBearer()
 router = APIRouter(prefix="/trip_items", tags=["trip_items"])
@@ -139,7 +139,7 @@ def reorder_trip_items(
 @router.put("/{trip_item_id}", response_model=TripItemResponse)
 def update_trip_item(
     payload: TripItemUpdateRequest,
-    trip_item: TripItem = Depends(get_own_trip_item),
+    trip_item: TripItem = Depends(get_owned_trip_item),
     db: Session = Depends(get_db)
 ):
 
@@ -169,7 +169,7 @@ def update_trip_item(
 
 @router.delete("/{trip_item_id}")
 def delete_trip_item(
-    trip_item: TripItem = Depends(get_own_trip_item),
+    trip_item: TripItem = Depends(get_owned_trip_item),
     db: Session =Depends(get_db)
 ):  
     try:

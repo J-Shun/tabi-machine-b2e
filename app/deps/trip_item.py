@@ -7,7 +7,7 @@ from app.models.trip import Trip
 from app.models.trip_item import TripItem
 from app.deps.auth import get_current_user_id
 
-def get_own_trip_item(
+def get_owned_trip_item(
     trip_item_id: UUID,
     line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
