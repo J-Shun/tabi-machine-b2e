@@ -12,6 +12,8 @@ from app.models.trip_item import TripItem
 from app.schemas.trip_item import TripItemCreate, TripItemResponse, TripItemReorderRequest, TripItemUpdateRequest
 from app.deps.auth import get_current_user_id
 
+from app.deps.trip_item import get_own_trip_item
+
 security = HTTPBearer()
 router = APIRouter(prefix="/trip_items", tags=["trip_items"])
 
@@ -136,20 +138,10 @@ def reorder_trip_items(
 
 @router.put("/{trip_item_id}", response_model=TripItemResponse)
 def update_trip_item(
-    trip_item_id: UUID,
     payload: TripItemUpdateRequest,
-    line_user_id: str = Depends(get_current_user_id),
+    trip_item: TripItem = Depends(get_own_trip_item),
     db: Session = Depends(get_db)
 ):
-    trip_item = (
-        db.query(TripItem)
-        .join(Trip, Trip.id == TripItem.trip_id)
-        .filter(
-            TripItem.id == trip_item_id,
-            Trip.user_id == line_user_id
-        )
-        .first()
-    )
 
     if not trip_item:
         raise HTTPException(status_code=404, detail="TRIP_ITEM_NOT_FOUND")
@@ -177,23 +169,9 @@ def update_trip_item(
 
 @router.delete("/{trip_item_id}")
 def delete_trip_item(
-    trip_item_id: UUID,
-    line_user_id: str = Depends(get_current_user_id),
+    trip_item: TripItem = Depends(get_own_trip_item),
     db: Session =Depends(get_db)
-):
-    trip_item = (
-        db.query(TripItem)
-        .join(Trip, Trip.id == TripItem.trip_id)
-        .filter(
-            TripItem.id == trip_item_id,
-            Trip.user_id == line_user_id
-        )
-        .first()
-    )
-
-    if not trip_item:
-        raise HTTPException(status_code=404, detail="TRIP_ITEM_NOT_FOUND")
-    
+):  
     try:
         db.delete(trip_item)
         db.commit()
