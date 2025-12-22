@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from uuid import UUID
 from typing import List
 
@@ -10,7 +10,7 @@ from app.database import get_db
 from app.models.trip import Trip
 from app.models.trip_item import TripItem
 from app.schemas.trip_item import TripItemCreate, TripItemResponse, TripItemReorderRequest, TripItemUpdateRequest
-from app.utils.line import get_line_profile
+from app.deps.auth import get_current_user_id
 
 security = HTTPBearer()
 router = APIRouter(prefix="/trip_items", tags=["trip_items"])
@@ -18,17 +18,9 @@ router = APIRouter(prefix="/trip_items", tags=["trip_items"])
 @router.post("", response_model=TripItemResponse)
 def create_trip_item(
     payload: TripItemCreate,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    access_token = credentials.credentials
-
-    profile = get_line_profile(access_token)
-    if not profile:
-        return {"status": "AUTH_ERROR"}
-    
-    line_user_id = profile["userId"]
-
     trip = (
         db.query(Trip)
         .filter(Trip.id == payload.trip_id, Trip.user_id == line_user_id)
@@ -70,17 +62,9 @@ def create_trip_item(
 @router.get("", response_model=List[TripItemResponse])
 def get_trip_items(
     trip_id: UUID = Query(...),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    access_token = credentials.credentials
-
-    profile = get_line_profile(access_token)
-    if not profile:
-        return {"status": "AUTH_ERROR"}
-    
-    line_user_id = profile["userId"]
-
     trip=(
         db.query(Trip)
         .filter(Trip.id == trip_id, Trip.user_id == line_user_id)
@@ -105,17 +89,9 @@ def get_trip_items(
 @router.put("/reorder")
 def reorder_trip_items(
     payload: TripItemReorderRequest,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    access_token = credentials.credentials
-
-    profile = get_line_profile(access_token)
-    if not profile:
-        return {"status": "AUTH_ERROR"}
-    
-    line_user_id = profile["userId"]
-
     trip = (
         db.query(Trip)
         .filter(
@@ -162,17 +138,9 @@ def reorder_trip_items(
 def update_trip_item(
     trip_item_id: UUID,
     payload: TripItemUpdateRequest,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db)
 ):
-    access_token = credentials.credentials
-    profile = get_line_profile(access_token)
-
-    if not profile:
-        return {"status": "AUTH_ERROR"}
-    
-    line_user_id = profile["userId"]
-
     trip_item = (
         db.query(TripItem)
         .join(Trip, Trip.id == TripItem.trip_id)
@@ -210,17 +178,9 @@ def update_trip_item(
 @router.delete("/{trip_item_id}")
 def delete_trip_item(
     trip_item_id: UUID,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session =Depends(get_db)
 ):
-    access_token = credentials.credentials
-    profile = get_line_profile(access_token)
-
-    if not profile:
-        return {"status": "AUTH_ERROR"}
-    
-    line_user_id = profile["userId"]
-
     trip_item = (
         db.query(TripItem)
         .join(Trip, Trip.id == TripItem.trip_id)

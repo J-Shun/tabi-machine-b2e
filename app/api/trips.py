@@ -1,15 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from sqlalchemy.orm import Session
 from uuid import UUID
 
 from app.database import get_db
 from app.models.trip import Trip
 from app.schemas.trip import TripCreate, TripResponse, TripUpdate
-from app.utils.line import get_line_profile
+from app.deps.auth import get_current_user_id
 from typing import List
-
-from datetime import datetime, timezone
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 security = HTTPBearer()
@@ -17,17 +15,9 @@ security = HTTPBearer()
 @router.post("", response_model=TripResponse)
 def create_trip(
     payload: TripCreate,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    access_token = credentials.credentials
-
-    profile = get_line_profile(access_token)
-    if not profile:
-        return {"status": "AUTH_ERROR"}
-    
-    line_user_id = profile["userId"]
-
     trip = Trip(
         user_id=line_user_id,
         name=payload.name,
@@ -45,17 +35,9 @@ def create_trip(
 
 @router.get("", response_model=List[TripResponse])
 def get_trips(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    access_token = credentials.credentials
-
-    profile = get_line_profile(access_token)
-    if not profile:
-        return {"status": "AUTHOR_ERROR"}
-
-    line_user_id = profile["userId"]
-
     trips = (
         db.query(Trip)
         .filter(Trip.user_id == line_user_id)
@@ -69,17 +51,9 @@ def get_trips(
 @router.delete("/{trip_id}")
 def delete_trip(
     trip_id: UUID,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    access_token = credentials.credentials
-
-    profile = get_line_profile(access_token)
-    if not profile:
-        return {"status": "AUTHOR_ERROR"}
-
-    line_user_id = profile["userId"]
-
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
 
     if not trip:
@@ -97,17 +71,9 @@ def delete_trip(
 def update_trip(
     trip_id: UUID,
     payload: TripUpdate,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    line_user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    access_token = credentials.credentials
-
-    profile = get_line_profile(access_token)
-    if not profile:
-        return {"status": "AUTHOR_ERROR"}
-    
-    line_user_id = profile["userId"]
-
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
 
     if not trip:
