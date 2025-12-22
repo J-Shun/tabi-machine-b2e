@@ -1,6 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer
-from uuid import UUID
 from typing import List
 
 from sqlalchemy import func
@@ -10,7 +9,7 @@ from app.database import get_db
 from app.models.trip import Trip
 from app.models.trip_item import TripItem
 from app.schemas.trip_item import TripItemCreate, TripItemResponse, TripItemReorderRequest, TripItemUpdateRequest
-from app.deps.auth import get_current_user_id
+from app.deps.trip import get_owned_trip
 
 from app.deps.trip_item import get_owned_trip_item
 
@@ -20,23 +19,14 @@ router = APIRouter(prefix="/trip_items", tags=["trip_items"])
 @router.post("", response_model=TripItemResponse)
 def create_trip_item(
     payload: TripItemCreate,
-    line_user_id: str = Depends(get_current_user_id),
+    trip: Trip = Depends(get_owned_trip),
     db: Session = Depends(get_db),
-):
-    trip = (
-        db.query(Trip)
-        .filter(Trip.id == payload.trip_id, Trip.user_id == line_user_id)
-        .first()
-    )
-
-    if not trip:
-        raise HTTPException(status_cod=404, detail="TRIP_NOT_FOUND")
-      
+):    
     # 計算 sort_order
     max_order = (
         db.query(func.max(TripItem.sort_order))
         .filter(
-            TripItem.trip_id == payload.trip_id,
+            TripItem.trip_id == trip.id,
             TripItem.date == payload.date,
         )
         .scalar()
@@ -63,22 +53,12 @@ def create_trip_item(
 
 @router.get("", response_model=List[TripItemResponse])
 def get_trip_items(
-    trip_id: UUID = Query(...),
-    line_user_id: str = Depends(get_current_user_id),
+    trip: Trip = Depends(get_owned_trip),
     db: Session = Depends(get_db),
-):
-    trip=(
-        db.query(Trip)
-        .filter(Trip.id == trip_id, Trip.user_id == line_user_id)
-        .first()
-    )
-
-    if not trip:
-        raise HTTPException(status_code=404, detail="TRIP_NOT_FOUND")
-    
+):  
     items = (
         db.query(TripItem)
-        .filter(TripItem.trip_id == trip_id)
+        .filter(TripItem.trip_id == trip.id)
         .order_by(
             TripItem.date.asc(),
             TripItem.sort_order.asc(),
@@ -91,25 +71,14 @@ def get_trip_items(
 @router.put("/reorder")
 def reorder_trip_items(
     payload: TripItemReorderRequest,
-    line_user_id: str = Depends(get_current_user_id),
+    trip: Trip = Depends(get_owned_trip),
     db: Session = Depends(get_db),
 ):
-    trip = (
-        db.query(Trip)
-        .filter(
-            Trip.id == payload.trip_id,
-            Trip.user_id == line_user_id
-        )
-        .first()
-    )
-    if not trip:
-        raise HTTPException(status_code=404, detail="TRIP_NOT_FOUND")
-    
     # 撈出所有 items (確保 id 合法並且屬於該 trip)
     db_items = (
         db.query(TripItem)
         .filter(
-            TripItem.trip_id == payload.trip_id,
+            TripItem.trip_id == trip.id,
             TripItem.id.in_([item.id for item in payload.items])
         )
         .all()
@@ -142,10 +111,6 @@ def update_trip_item(
     trip_item: TripItem = Depends(get_owned_trip_item),
     db: Session = Depends(get_db)
 ):
-
-    if not trip_item:
-        raise HTTPException(status_code=404, detail="TRIP_ITEM_NOT_FOUND")
-
     if payload.title is not None:
         trip_item.title = payload.title
 
