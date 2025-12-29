@@ -6,6 +6,7 @@ from app.auth.token import create_access_token
 
 from app.database import get_db
 from app.models.user import User
+from app.schemas.auth import CheckMemberRequest
 from app.schemas.user import UserResponse, RegisterRequest
 from app.utils.line import get_line_profile
 
@@ -14,19 +15,11 @@ security = HTTPBearer(auto_error=False)
 
 @router.post("/check-member")
 def check_member(
-    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    payload: CheckMemberRequest,
     db: Session = Depends(get_db),
 ):
-    if not credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="NO_AUTH_HEADER"
-        )
-                
-    access_token = credentials.credentials
-
     # 驗證 LINE token
-    profile = get_line_profile(access_token)
+    profile = get_line_profile(payload.liff_access_token)
     if not profile:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

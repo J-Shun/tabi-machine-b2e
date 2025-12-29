@@ -12,7 +12,7 @@ def get_current_user_id(
 
     payload = decode_and_verify_access_token(access_token)
 
-    line_user_id = payload.get("line_user_id")
+    line_user_id = payload.get("sub")
     if not line_user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
