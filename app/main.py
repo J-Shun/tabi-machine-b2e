@@ -3,6 +3,7 @@ from app.database import engine, Base
 from app.models import user
 from app.models import trip
 from app.models import trip_item
+from app.models import refresh_token
 from app.routers import tabi
 from app.api import auth
 from app.api import trips
